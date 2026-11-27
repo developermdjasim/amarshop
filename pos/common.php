@@ -267,6 +267,7 @@ function pos_header(string $title, string $active_page, array $user): void
         button, input, select { font: inherit; }
         .pos-topbar { min-height: 68px; display: flex; align-items: center; gap: 1.5rem; padding: 0 1.5rem; background: var(--surface); border-bottom: 1px solid var(--line); }
         .pos-brand { font-size: 1.1rem; font-weight: 800; text-decoration: none; white-space: nowrap; }
+        .pos-menu-toggle { display: none; }
         .pos-nav { display: flex; align-items: center; gap: .35rem; flex: 1; }
         .pos-nav a { padding: .55rem .8rem; border-radius: .55rem; text-decoration: none; color: var(--muted); font-weight: 650; }
         .pos-nav a:hover, .pos-nav a.active { color: var(--green-dark); background: var(--green-soft); }
@@ -287,7 +288,7 @@ function pos_header(string $title, string $active_page, array $user): void
         .pos-metric-label { color: var(--muted); font-size: .9rem; }
         .pos-metric-value { margin-top: .5rem; font-size: 1.8rem; font-weight: 800; letter-spacing: -.04em; }
         .pos-metric-note { margin-top: .25rem; color: var(--muted); font-size: .82rem; }
-        .pos-button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 40px; padding: .55rem .85rem; border: 1px solid transparent; border-radius: .55rem; background: var(--green); color: white; text-decoration: none; font-weight: 700; cursor: pointer; }
+        .pos-button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 40px; padding: .55rem .85rem; border: 1px solid transparent; border-radius: .55rem; background: var(--green); color: #fff; font-weight: 700; text-decoration: none; cursor: pointer; }
         .pos-button:hover { background: var(--green-dark); }
         .pos-button:disabled { opacity: .55; cursor: not-allowed; }
         .pos-button-secondary { background: white; color: var(--ink); border-color: var(--line); }
@@ -319,20 +320,31 @@ function pos_header(string $title, string $active_page, array $user): void
         .pos-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
         @media (max-width: 900px) { .pos-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         @media (max-width: 640px) {
-          .pos-topbar { flex-wrap: wrap; gap: .5rem; padding: .75rem 1rem; }
-          .pos-nav { order: 3; width: 100%; overflow-x: auto; }
-          .pos-nav a { white-space: nowrap; }
-          .pos-user { margin-left: auto; }
+          .pos-topbar { position: relative; flex-wrap: nowrap; gap: .65rem; min-height: 64px; padding: .65rem 1rem; }
+          .pos-menu-toggle { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 42px; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line); border-radius: .55rem; background: white; color: var(--ink); cursor: pointer; }
+          .pos-menu-toggle span { display: block; width: 19px; height: 2px; margin: 2px auto; border-radius: 2px; background: currentColor; }
+          .pos-nav { display: none; position: absolute; z-index: 20; top: calc(100% + 1px); left: 0; right: 0; width: 100%; padding: .5rem .75rem .75rem; flex-direction: column; align-items: stretch; gap: .25rem; background: var(--surface); border-bottom: 1px solid var(--line); box-shadow: 0 8px 14px rgba(20, 40, 28, .08); }
+          .pos-nav.is-open { display: flex; }
+          .pos-nav a { padding: .75rem .8rem; }
+          .pos-user { margin-left: auto; gap: .45rem; font-size: .82rem; }
+          .pos-user > span { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+          .pos-user .pos-button { min-height: 38px; padding: .45rem .6rem; }
           .pos-main { padding: 1rem; }
           .pos-grid-2, .pos-form-row { grid-template-columns: 1fr; }
           .pos-page-heading { flex-direction: column; }
+        }
+        @media (prefers-reduced-motion: no-preference) {
+          .pos-nav { transition: opacity .15s ease; }
         }
       </style>
     </head>
     <body>
       <header class="pos-topbar">
         <!-- <a class="pos-brand" href="dashboard.php"><?= pos_escape(POS_STORE_NAME); ?><span class="pos-muted"> POS</span></a> -->
-        <nav class="pos-nav" aria-label="Point of sale navigation">
+        <button class="pos-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="posNavigation">
+          <span></span><span></span><span></span>
+        </button>
+        <nav class="pos-nav" id="posNavigation" aria-label="Point of sale navigation">
           <a class="<?= $active_page === 'dashboard' ? 'active' : ''; ?>" href="dashboard.php">Overview</a>
           <a class="<?= $active_page === 'sale' ? 'active' : ''; ?>" href="sale.php">New bill</a>
           <a class="<?= $active_page === 'sales' ? 'active' : ''; ?>" href="sales.php">Sales history</a>
@@ -358,6 +370,38 @@ function pos_footer(): void
 {
     ?>
       </main>
+      <script>
+        (() => {
+          const toggle = document.querySelector('.pos-menu-toggle');
+          const nav = document.getElementById('posNavigation');
+          if (!toggle || !nav) return;
+
+          const closeMenu = () => {
+            nav.classList.remove('is-open');
+            toggle.setAttribute('aria-expanded', 'false');
+            toggle.setAttribute('aria-label', 'Open navigation menu');
+          };
+
+          toggle.addEventListener('click', () => {
+            const isOpen = toggle.getAttribute('aria-expanded') === 'true';
+            toggle.setAttribute('aria-expanded', String(!isOpen));
+            toggle.setAttribute('aria-label', isOpen ? 'Open navigation menu' : 'Close navigation menu');
+            nav.classList.toggle('is-open', !isOpen);
+          });
+          nav.addEventListener('click', (event) => {
+            if (event.target.closest('a')) closeMenu();
+          });
+          document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+              closeMenu();
+              toggle.focus();
+            }
+          });
+          window.addEventListener('resize', () => {
+            if (window.innerWidth > 640) closeMenu();
+          });
+        })();
+      </script>
     </body>
     </html>
     <?php
