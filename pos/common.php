@@ -263,6 +263,7 @@ function pos_header(string $title, string $active_page, array $user): void
         }
         * { box-sizing: border-box; }
         body { margin: 0; background: var(--canvas); color: var(--ink); }
+        body.pos-drawer-open { overflow: hidden; }
         a { color: inherit; }
         button, input, select { font: inherit; }
         .pos-topbar { min-height: 68px; display: flex; align-items: center; gap: 1.5rem; padding: 0 1.5rem; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -320,12 +321,26 @@ function pos_header(string $title, string $active_page, array $user): void
         .pos-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
         @media (max-width: 900px) { .pos-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         @media (max-width: 640px) {
-          .pos-topbar { position: relative; flex-wrap: nowrap; gap: .65rem; min-height: 64px; padding: .65rem 1rem; }
-          .pos-menu-toggle { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 42px; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line); border-radius: .55rem; background: white; color: var(--ink); cursor: pointer; }
-          .pos-menu-toggle span { display: block; width: 19px; height: 2px; margin: 2px auto; border-radius: 2px; background: currentColor; }
-          .pos-nav { display: none; position: absolute; z-index: 20; top: calc(100% + 1px); left: 0; right: 0; width: 100%; padding: .5rem .75rem .75rem; flex-direction: column; align-items: stretch; gap: .25rem; background: var(--surface); border-bottom: 1px solid var(--line); box-shadow: 0 8px 14px rgba(20, 40, 28, .08); }
-          .pos-nav.is-open { display: flex; }
-          .pos-nav a { padding: .75rem .8rem; }
+          .pos-topbar { position: relative; flex-wrap: nowrap; gap: .75rem; min-height: 64px; padding: .65rem 1rem; }
+          .pos-menu-toggle { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 42px; width: 42px; height: 42px; padding: 0; border: 0; border-radius: .35rem; background: transparent; color: #718078; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+          .pos-menu-toggle:hover, .pos-menu-toggle:focus-visible { background: #f0f4f1; outline: 2px solid #b7dec5; outline-offset: 2px; }
+          .pos-menu-icon { display: grid; gap: 5px; width: 23px; }
+          .pos-menu-icon span { display: block; width: 23px; height: 1.5px; border-radius: 2px; background: currentColor; transition: transform .22s ease, opacity .18s ease; }
+          .pos-menu-toggle[aria-expanded="true"] .pos-menu-icon span:first-child { transform: translateY(6.5px) rotate(45deg); }
+          .pos-menu-toggle[aria-expanded="true"] .pos-menu-icon span:nth-child(2) { opacity: 0; }
+          .pos-menu-toggle[aria-expanded="true"] .pos-menu-icon span:last-child { transform: translateY(-6.5px) rotate(-45deg); }
+          .pos-nav-backdrop { position: fixed; z-index: 99; inset: 0; background: rgba(15, 24, 19, .48); opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility .25s ease; }
+          .pos-nav-backdrop.is-visible { opacity: 1; visibility: visible; }
+          .pos-nav { position: fixed; z-index: 100; inset: 0 auto 0 0; display: flex; width: min(82vw, 320px); height: 100dvh; padding: 0; flex-direction: column; align-items: stretch; gap: 0; overflow-y: auto; background: var(--surface); box-shadow: 12px 0 36px rgba(13, 30, 20, .18); transform: translateX(-105%); transition: transform .28s cubic-bezier(.22, .61, .36, 1); }
+          .pos-nav.is-open { display: flex; transform: translateX(0); }
+          .pos-nav-header { display: flex; align-items: center; justify-content: space-between; min-height: 76px; padding: 1rem 1.15rem; border-bottom: 1px solid var(--line); }
+          .pos-nav-brand { color: var(--green-dark); font-size: 1.05rem; font-weight: 800; letter-spacing: -.02em; }
+          .pos-nav-brand small { display: block; margin-top: .15rem; color: var(--muted); font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+          .pos-nav-close { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--muted); font-size: 1.35rem; line-height: 1; cursor: pointer; }
+          .pos-nav-links { display: grid; gap: .35rem; padding: 1rem .75rem; }
+          .pos-nav a { display: flex; align-items: center; min-height: 48px; padding: .75rem .9rem; border-radius: .7rem; color: #47564c; }
+          .pos-nav a:hover, .pos-nav a.active { color: var(--green-dark); background: var(--green-soft); }
+          .pos-nav a.active { font-weight: 750; }
           .pos-user { margin-left: auto; gap: .45rem; font-size: .82rem; }
           .pos-user > span { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
           .pos-user .pos-button { min-height: 38px; padding: .45rem .6rem; }
@@ -333,8 +348,8 @@ function pos_header(string $title, string $active_page, array $user): void
           .pos-grid-2, .pos-form-row { grid-template-columns: 1fr; }
           .pos-page-heading { flex-direction: column; }
         }
-        @media (prefers-reduced-motion: no-preference) {
-          .pos-nav { transition: opacity .15s ease; }
+        @media (prefers-reduced-motion: reduce) {
+          .pos-nav, .pos-nav-backdrop, .pos-menu-icon span { transition: none !important; }
         }
       </style>
     </head>
@@ -342,15 +357,22 @@ function pos_header(string $title, string $active_page, array $user): void
       <header class="pos-topbar">
         <!-- <a class="pos-brand" href="dashboard.php"><?= pos_escape(POS_STORE_NAME); ?><span class="pos-muted"> POS</span></a> -->
         <button class="pos-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="posNavigation">
-          <span></span><span></span><span></span>
+          <span class="pos-menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
         </button>
-        <nav class="pos-nav" id="posNavigation" aria-label="Point of sale navigation">
-          <a class="<?= $active_page === 'dashboard' ? 'active' : ''; ?>" href="dashboard.php">Overview</a>
-          <a class="<?= $active_page === 'sale' ? 'active' : ''; ?>" href="sale.php">New bill</a>
-          <a class="<?= $active_page === 'sales' ? 'active' : ''; ?>" href="sales.php">Sales history</a>
-          <?php if ($user['role'] === 'owner'): ?><a class="<?= $active_page === 'users' ? 'active' : ''; ?>" href="users.php">Cashiers</a><?php endif; ?>
-          <a href="../admin/index.php">Admin</a>
+        <nav class="pos-nav" id="posNavigation" aria-label="Point of sale navigation" aria-hidden="true">
+          <div class="pos-nav-header">
+            <div class="pos-nav-brand"><?= pos_escape(POS_STORE_NAME); ?><small>Point of sale</small></div>
+            <button class="pos-nav-close" type="button" aria-label="Close navigation menu">&times;</button>
+          </div>
+          <div class="pos-nav-links">
+            <a class="<?= $active_page === 'dashboard' ? 'active' : ''; ?>" href="dashboard.php">Overview</a>
+            <a class="<?= $active_page === 'sale' ? 'active' : ''; ?>" href="sale.php">New bill</a>
+            <a class="<?= $active_page === 'sales' ? 'active' : ''; ?>" href="sales.php">Sales history</a>
+            <?php if ($user['role'] === 'owner'): ?><a class="<?= $active_page === 'users' ? 'active' : ''; ?>" href="users.php">Cashiers</a><?php endif; ?>
+            <a href="../admin/index.php">Admin</a>
+          </div>
         </nav>
+        <div class="pos-nav-backdrop" data-pos-menu-dismiss></div>
         <div class="pos-user">
           <span><?= pos_escape($user['full_name']); ?></span>
           <form method="post" action="logout.php">
@@ -374,32 +396,43 @@ function pos_footer(): void
         (() => {
           const toggle = document.querySelector('.pos-menu-toggle');
           const nav = document.getElementById('posNavigation');
-          if (!toggle || !nav) return;
+          const backdrop = document.querySelector('.pos-nav-backdrop');
+          const closeButton = document.querySelector('.pos-nav-close');
+          if (!toggle || !nav || !backdrop) return;
 
-          const closeMenu = () => {
-            nav.classList.remove('is-open');
-            toggle.setAttribute('aria-expanded', 'false');
-            toggle.setAttribute('aria-label', 'Open navigation menu');
+          const isMobile = () => window.matchMedia('(max-width: 640px)').matches;
+          const setMenuOpen = (open) => {
+            const shouldOpen = open && isMobile();
+            nav.classList.toggle('is-open', shouldOpen);
+            backdrop.classList.toggle('is-visible', shouldOpen);
+            document.body.classList.toggle('pos-drawer-open', shouldOpen);
+            toggle.setAttribute('aria-expanded', String(shouldOpen));
+            toggle.setAttribute('aria-label', shouldOpen ? 'Close navigation menu' : 'Open navigation menu');
+            nav.setAttribute('aria-hidden', String(isMobile() && !shouldOpen));
           };
 
           toggle.addEventListener('click', () => {
-            const isOpen = toggle.getAttribute('aria-expanded') === 'true';
-            toggle.setAttribute('aria-expanded', String(!isOpen));
-            toggle.setAttribute('aria-label', isOpen ? 'Open navigation menu' : 'Close navigation menu');
-            nav.classList.toggle('is-open', !isOpen);
+            setMenuOpen(toggle.getAttribute('aria-expanded') !== 'true');
+          });
+          closeButton?.addEventListener('click', () => {
+            setMenuOpen(false);
+            toggle.focus();
+          });
+          backdrop.addEventListener('click', () => {
+            setMenuOpen(false);
+            toggle.focus();
           });
           nav.addEventListener('click', (event) => {
-            if (event.target.closest('a')) closeMenu();
+            if (event.target.closest('a')) setMenuOpen(false);
           });
           document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape') {
-              closeMenu();
+            if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+              setMenuOpen(false);
               toggle.focus();
             }
           });
-          window.addEventListener('resize', () => {
-            if (window.innerWidth > 640) closeMenu();
-          });
+          window.addEventListener('resize', () => setMenuOpen(false));
+          setMenuOpen(false);
         })();
       </script>
     </body>
