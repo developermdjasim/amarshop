@@ -1,0 +1,4 @@
+vendor/
+uploads/profiles/
+.env
+*.log
